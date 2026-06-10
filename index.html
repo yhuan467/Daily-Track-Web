@@ -4,418 +4,603 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Daily Habit Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
-      --cotton:  #EDEBDD;
-      --cherry:  #B10100;
-      --maroon:  #630000;
-      --noir:    #1B1717;
-      --mid:     #8a0000;
+      --sky-dark:   #6b8fb5;
+      --sky-mid:    #8faecf;
+      --sky-light:  #b8cfe0;
+      --sky-pale:   #d8e8f2;
+      --pearl:      #eef4fa;
+      --gold:       #d4a040;
+      --gold-warm:  #e89030;
+      --iris-pink:  rgba(220,180,230,0.5);
+      --iris-blue:  rgba(160,200,240,0.5);
+      --iris-gold:  rgba(230,190,100,0.3);
+      --text-deep:  #1e3048;
+      --text-mid:   #4a6880;
+      --text-soft:  #7a9ab8;
+      --glass-bg:   rgba(255,255,255,0.22);
+      --glass-border: rgba(255,255,255,0.55);
     }
 
     body {
-      background: var(--noir);
-      color: var(--cotton);
-      font-family: 'Georgia', serif;
       min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 30% 0%,   rgba(200,180,240,0.18) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%,  rgba(160,210,240,0.20) 0%, transparent 45%),
+        radial-gradient(ellipse at 10% 80%,  rgba(180,210,230,0.15) 0%, transparent 50%),
+        radial-gradient(ellipse at 70% 100%, rgba(210,185,150,0.12) 0%, transparent 45%),
+        linear-gradient(160deg, #7898b8 0%, #94b4ce 30%, #aec8dc 60%, #c4d8e8 100%);
+      color: var(--text-deep);
+      font-family: -apple-system, 'Helvetica Neue', sans-serif;
+      overflow-x: hidden;
     }
 
-    /* ── Header ── */
-    header {
-      background: var(--maroon);
-      padding: 24px 32px 20px;
-      border-bottom: 2px solid var(--cherry);
+    /* floating orb decorations */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
     }
-    header h1 {
-      font-size: 1.6rem;
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      color: var(--cotton);
+    body::before {
+      width: 420px; height: 420px;
+      top: -100px; right: -80px;
+      background: radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(200,220,255,0.08) 50%, transparent 75%);
+      border: 1px solid rgba(255,255,255,0.25);
     }
-    #date-display {
-      margin-top: 6px;
-      font-size: 0.9rem;
-      color: #c9a0a0;
-      letter-spacing: 0.08em;
+    body::after {
+      width: 280px; height: 280px;
+      bottom: 80px; left: -60px;
+      background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgba(180,210,240,0.06) 50%, transparent 75%);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+
+    /* ── Glass card ── */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(24px) saturate(180%) brightness(108%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%) brightness(108%);
+      border: 1px solid var(--glass-border);
+      border-radius: 22px;
+      box-shadow:
+        0 8px 32px rgba(30,48,72,0.10),
+        inset 0 1px 0 rgba(255,255,255,0.55),
+        inset 0 -1px 0 rgba(255,255,255,0.20);
+      position: relative;
+      overflow: hidden;
+    }
+    /* iridescent shimmer strip */
+    .glass::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -20%; right: -20%; height: 1px;
+      background: linear-gradient(90deg,
+        transparent,
+        rgba(220,180,255,0.6),
+        rgba(160,220,255,0.8),
+        rgba(255,220,150,0.5),
+        rgba(180,255,220,0.5),
+        transparent);
+      pointer-events: none;
     }
 
     /* ── Layout ── */
+    header {
+      position: relative;
+      z-index: 1;
+      padding: 32px 36px 20px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 300;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.9);
+      text-shadow: 0 2px 20px rgba(100,140,180,0.6);
+    }
+    #date-display {
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      color: rgba(255,255,255,0.65);
+      margin-top: 5px;
+    }
+
+    /* auth bar */
+    #auth-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.72rem;
+      color: rgba(255,255,255,0.6);
+    }
+    #auth-bar button {
+      padding: 6px 16px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.85);
+      font-size: 0.72rem;
+      cursor: pointer;
+      letter-spacing: 0.06em;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s;
+    }
+    #auth-bar button:hover {
+      background: rgba(255,255,255,0.28);
+      border-color: rgba(255,255,255,0.65);
+    }
+
     main {
+      position: relative;
+      z-index: 1;
       display: grid;
-      grid-template-columns: 1fr 340px;
-      gap: 28px;
-      padding: 28px 32px;
-      max-width: 1100px;
+      grid-template-columns: 1fr 310px;
+      gap: 20px;
+      padding: 0 28px 48px;
+      max-width: 980px;
       margin: 0 auto;
     }
 
-    /* ── Cards ── */
-    .card {
-      background: #231e1e;
-      border: 1px solid #3a2525;
-      border-radius: 12px;
-      padding: 24px;
-    }
-    .card-title {
-      font-size: 0.75rem;
-      letter-spacing: 0.18em;
+    /* ── Section label ── */
+    .section-label {
+      font-size: 0.62rem;
+      letter-spacing: 0.26em;
       text-transform: uppercase;
-      color: var(--cherry);
-      margin-bottom: 18px;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 16px;
     }
 
-    /* ── Habits ── */
-    .habit-list { display: flex; flex-direction: column; gap: 14px; }
+    /* ── Habits card ── */
+    .habits-card { padding: 26px 24px; }
+    .habit-list { display: flex; flex-direction: column; gap: 10px; }
 
     .habit-row {
       display: flex;
       align-items: center;
       gap: 14px;
-      padding: 12px 16px;
-      border-radius: 8px;
-      background: #2d2020;
-      border: 1px solid transparent;
-      transition: border-color 0.2s;
+      padding: 13px 16px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.45);
+      transition: all 0.25s;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);
     }
-    .habit-row:hover { border-color: var(--cherry); }
+    .habit-row:hover {
+      background: rgba(255,255,255,0.28);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(30,48,72,0.10), inset 0 1px 0 rgba(255,255,255,0.6);
+    }
+    .habit-row.done {
+      background: rgba(212,160,64,0.15);
+      border-color: rgba(212,160,64,0.45);
+      box-shadow: inset 0 1px 0 rgba(255,220,120,0.5), 0 2px 12px rgba(212,160,64,0.12);
+    }
 
-    .habit-row input[type="checkbox"] {
-      appearance: none;
-      width: 22px; height: 22px;
-      border: 2px solid var(--cherry);
-      border-radius: 4px;
-      cursor: pointer;
-      flex-shrink: 0;
+    /* Glass toggle */
+    .toggle-wrap {
       position: relative;
-      transition: background 0.2s;
+      width: 46px; height: 26px;
+      flex-shrink: 0;
+      cursor: pointer;
     }
-    .habit-row input[type="checkbox"]:checked {
-      background: var(--cherry);
+    .toggle-wrap input { display: none; }
+    .toggle-track {
+      position: absolute; inset: 0;
+      border-radius: 13px;
+      background: rgba(255,255,255,0.25);
+      border: 1px solid rgba(255,255,255,0.5);
+      backdrop-filter: blur(6px);
+      transition: all 0.28s;
+      overflow: hidden;
     }
-    .habit-row input[type="checkbox"]:checked::after {
-      content: '✓';
+    /* iridescent shimmer when off */
+    .toggle-track::before {
+      content: '';
       position: absolute;
-      top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      color: var(--cotton);
-      font-size: 13px;
-      font-weight: bold;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(220,200,255,0.3), rgba(160,210,255,0.2), transparent);
+      border-radius: inherit;
+    }
+    .toggle-wrap input:checked ~ .toggle-track {
+      background: linear-gradient(135deg, rgba(212,160,64,0.7), rgba(232,144,48,0.8));
+      border-color: rgba(255,210,100,0.6);
+      box-shadow: 0 0 12px rgba(212,160,64,0.35);
+    }
+    .toggle-thumb {
+      position: absolute;
+      top: 3px; left: 3px;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #ffffff, #e8f0f8);
+      box-shadow: 0 2px 8px rgba(30,48,72,0.18), inset 0 1px 0 rgba(255,255,255,0.9);
+      transition: transform 0.28s cubic-bezier(.34,1.56,.64,1);
+    }
+    .toggle-wrap input:checked ~ .toggle-track .toggle-thumb {
+      transform: translateX(20px);
     }
 
     .habit-label {
       flex: 1;
-      font-size: 1rem;
-      color: var(--cotton);
-      letter-spacing: 0.04em;
+      font-size: 0.9rem;
+      font-weight: 400;
+      color: rgba(255,255,255,0.88);
+      letter-spacing: 0.03em;
+      user-select: none;
       cursor: pointer;
+      text-shadow: 0 1px 4px rgba(30,48,72,0.2);
     }
 
+    /* LinkedIn */
     .linkedin-btn {
-      display: flex;
-      align-items: center;
-      justify-content: center;
       width: 30px; height: 30px;
-      background: #0a66c2;
-      border-radius: 6px;
-      text-decoration: none;
-      flex-shrink: 0;
-      transition: opacity 0.2s;
-    }
-    .linkedin-btn:hover { opacity: 0.8; }
-    .linkedin-btn svg { width: 16px; height: 16px; fill: white; }
-
-    /* ── Mood ── */
-    .mood-section { margin-top: 24px; }
-    .mood-options {
-      display: flex;
-      gap: 14px;
-      justify-content: center;
-      margin-top: 14px;
-    }
-    .mood-btn {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      padding: 14px 20px;
-      border-radius: 10px;
-      border: 2px solid #3a2525;
-      background: #2d2020;
-      cursor: pointer;
+      border-radius: 9px;
+      background: rgba(10,102,194,0.75);
+      border: 1px solid rgba(100,160,220,0.5);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      text-decoration: none; flex-shrink: 0;
+      box-shadow: 0 2px 12px rgba(10,102,194,0.25);
       transition: all 0.2s;
-      font-size: 0.7rem;
-      letter-spacing: 0.08em;
-      color: #c9a0a0;
     }
-    .mood-btn span.emoji { font-size: 2rem; }
-    .mood-btn:hover { border-color: var(--cherry); }
+    .linkedin-btn:hover { background: rgba(10,102,194,0.9); transform: scale(1.06); }
+    .linkedin-btn svg { width: 14px; height: 14px; fill: white; }
+
+    /* ── Job section ── */
+    #job-section { margin: 4px 0 4px 60px; display: none; }
+    #job-entries { display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px; }
+    .job-entry {
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: rgba(212,160,64,0.10);
+      border-left: 2px solid rgba(212,160,64,0.5);
+      font-size: 0.76rem;
+      color: rgba(255,255,255,0.65);
+    }
+    .job-entry strong { color: rgba(255,255,255,0.88); }
+    .job-entry a { color: var(--gold); text-decoration: none; }
+    .job-entry a:hover { text-decoration: underline; }
+
+    .add-job-btn {
+      width: 100%; padding: 8px;
+      border-radius: 10px;
+      border: 1px dashed rgba(255,255,255,0.3);
+      background: transparent;
+      color: rgba(255,255,255,0.45);
+      font-size: 0.76rem; cursor: pointer;
+      letter-spacing: 0.08em;
+      transition: all 0.2s;
+    }
+    .add-job-btn:hover { border-color: rgba(212,160,64,0.5); color: var(--gold); }
+
+    /* ── Mood card ── */
+    .mood-card { padding: 22px 24px; margin-top: 16px; }
+    .mood-options { display: flex; gap: 10px; margin-top: 10px; }
+
+    .mood-btn {
+      flex: 1;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 8px;
+      padding: 18px 8px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.38);
+      background: rgba(255,255,255,0.14);
+      cursor: pointer;
+      transition: all 0.22s;
+      font-size: 0.6rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.55);
+      backdrop-filter: blur(8px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
+    }
+    .mood-btn .emoji { font-size: 1.9rem; }
+    .mood-btn:hover {
+      background: rgba(255,255,255,0.24);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(30,48,72,0.12), inset 0 1px 0 rgba(255,255,255,0.5);
+    }
     .mood-btn.selected {
-      border-color: var(--cherry);
-      background: #3d1a1a;
-      color: var(--cotton);
+      border-color: rgba(212,160,64,0.6);
+      background: rgba(212,160,64,0.18);
+      color: rgba(255,230,160,0.9);
+      box-shadow: 0 4px 20px rgba(212,160,64,0.18), inset 0 1px 0 rgba(255,220,120,0.5);
     }
 
     /* ── Calendar ── */
+    .calendar-card { padding: 22px 20px; position: sticky; top: 20px; }
+
     .calendar-nav {
-      display: flex;
-      align-items: center;
+      display: flex; align-items: center;
       justify-content: space-between;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
     .calendar-nav button {
-      background: none;
-      border: 1px solid var(--cherry);
-      color: var(--cherry);
-      width: 30px; height: 30px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 1rem;
+      width: 28px; height: 28px;
+      border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(255,255,255,0.18);
+      color: rgba(255,255,255,0.7);
+      font-size: 1rem; cursor: pointer;
+      backdrop-filter: blur(6px);
       transition: all 0.2s;
     }
-    .calendar-nav button:hover { background: var(--cherry); color: var(--cotton); }
-    .calendar-nav .month-label {
-      font-size: 0.85rem;
-      letter-spacing: 0.12em;
+    .calendar-nav button:hover {
+      background: rgba(255,255,255,0.30);
+      color: rgba(255,255,255,0.95);
+    }
+    .month-label {
+      font-size: 0.75rem;
+      letter-spacing: 0.15em;
       text-transform: uppercase;
-      color: var(--cotton);
+      color: rgba(255,255,255,0.75);
+      font-weight: 300;
     }
 
     .cal-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
+      gap: 3px;
     }
     .cal-dow {
       text-align: center;
-      font-size: 0.65rem;
-      letter-spacing: 0.1em;
-      color: #8a6060;
-      padding-bottom: 6px;
+      font-size: 0.58rem;
+      letter-spacing: 0.08em;
+      color: rgba(255,255,255,0.38);
+      padding-bottom: 7px;
       text-transform: uppercase;
     }
     .cal-day {
       aspect-ratio: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.78rem;
-      border-radius: 6px;
-      cursor: default;
-      color: #c9a0a0;
-      background: #2d2020;
-      position: relative;
-      transition: background 0.3s;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem;
+      border-radius: 8px;
+      color: rgba(255,255,255,0.5);
+      background: rgba(255,255,255,0.08);
+      border: 1px solid transparent;
+      transition: all 0.2s;
     }
     .cal-day.empty { background: transparent; }
-    .cal-day.today { outline: 2px solid var(--cherry); outline-offset: -2px; color: var(--cotton); }
+    .cal-day.today {
+      outline: 1.5px solid rgba(212,160,64,0.7);
+      outline-offset: -1.5px;
+      color: rgba(255,230,160,0.95);
+      font-weight: 600;
+    }
+    .cal-day[data-intensity="1"] { background: rgba(212,160,64,0.12); color: rgba(255,255,255,0.6); }
+    .cal-day[data-intensity="2"] { background: rgba(212,160,64,0.24); color: rgba(255,255,255,0.75); }
+    .cal-day[data-intensity="3"] { background: rgba(212,160,64,0.40); color: rgba(255,255,255,0.88); }
+    .cal-day[data-intensity="4"] { background: rgba(212,160,64,0.60); color: #fff; }
+    .cal-day[data-intensity="5"] {
+      background: linear-gradient(135deg, rgba(232,144,48,0.85), rgba(212,160,64,0.9));
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(212,160,64,0.3);
+    }
 
-    /* intensity levels based on completed habits (0-5) */
-    .cal-day[data-intensity="1"] { background: #3d1010; }
-    .cal-day[data-intensity="2"] { background: #5c1010; }
-    .cal-day[data-intensity="3"] { background: #7a1010; }
-    .cal-day[data-intensity="4"] { background: #9a0800; }
-    .cal-day[data-intensity="5"] { background: var(--cherry); color: var(--cotton); }
+    .legend {
+      display: flex; align-items: center; gap: 5px;
+      margin-top: 12px; font-size: 0.58rem;
+      color: rgba(255,255,255,0.35); letter-spacing: 0.06em;
+    }
+    .legend-dots { display: flex; gap: 3px; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 3px; }
 
-    /* ── Modal ── */
+    /* ── Modal overlay ── */
     .modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.7);
+      display: none; position: fixed; inset: 0;
+      background: rgba(20,35,55,0.4);
+      backdrop-filter: blur(10px);
       z-index: 100;
-      align-items: center;
-      justify-content: center;
+      align-items: center; justify-content: center;
     }
     .modal-overlay.open { display: flex; }
 
     .modal {
-      background: #231e1e;
-      border: 1px solid var(--cherry);
-      border-radius: 14px;
-      padding: 30px;
-      width: 380px;
-      max-width: 90vw;
+      background: rgba(200,220,240,0.35);
+      backdrop-filter: blur(32px) saturate(200%) brightness(115%);
+      border: 1px solid rgba(255,255,255,0.6);
+      box-shadow: 0 20px 60px rgba(20,40,70,0.2), inset 0 1px 0 rgba(255,255,255,0.7);
+      border-radius: 24px;
+      padding: 32px;
+      width: 380px; max-width: 90vw;
+      position: relative;
+    }
+    .modal::before {
+      content: '';
+      position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.8), rgba(212,160,64,0.4), rgba(255,255,255,0.8), transparent);
     }
     .modal h2 {
-      font-size: 0.85rem;
-      letter-spacing: 0.15em;
+      font-size: 0.72rem; letter-spacing: 0.22em;
       text-transform: uppercase;
-      color: var(--cherry);
-      margin-bottom: 20px;
+      color: rgba(255,255,255,0.6);
+      font-weight: 400; margin-bottom: 22px;
     }
     .modal-fields { display: flex; flex-direction: column; gap: 14px; }
     .modal-fields label {
-      font-size: 0.75rem;
-      letter-spacing: 0.1em;
+      font-size: 0.65rem; letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: #c9a0a0;
-      margin-bottom: 4px;
-      display: block;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 5px; display: block;
     }
     .modal-fields input {
-      width: 100%;
-      padding: 10px 14px;
-      background: #2d2020;
-      border: 1px solid #3a2525;
-      border-radius: 6px;
-      color: var(--cotton);
-      font-size: 0.9rem;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    .modal-fields input:focus { border-color: var(--cherry); }
-
-    .modal-actions {
-      display: flex;
-      gap: 12px;
-      margin-top: 22px;
-    }
-    .btn-primary {
-      flex: 1;
-      padding: 10px;
-      background: var(--cherry);
-      border: none;
-      border-radius: 6px;
-      color: var(--cotton);
-      font-size: 0.85rem;
-      letter-spacing: 0.08em;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-    .btn-primary:hover { background: var(--maroon); }
-    .btn-secondary {
-      padding: 10px 18px;
-      background: none;
-      border: 1px solid #3a2525;
-      border-radius: 6px;
-      color: #8a6060;
-      font-size: 0.85rem;
-      cursor: pointer;
-      transition: border-color 0.2s;
-    }
-    .btn-secondary:hover { border-color: var(--cherry); color: var(--cotton); }
-
-    /* ── Job entries list ── */
-    #job-entries {
-      margin-top: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .job-entry {
-      background: #2d2020;
-      border-left: 3px solid var(--cherry);
-      border-radius: 0 6px 6px 0;
-      padding: 8px 12px;
-      font-size: 0.8rem;
-      color: #c9a0a0;
-    }
-    .job-entry a { color: var(--cherry); text-decoration: none; }
-    .job-entry a:hover { text-decoration: underline; }
-    .job-entry strong { color: var(--cotton); }
-
-    .add-job-btn {
-      margin-top: 10px;
-      background: none;
-      border: 1px dashed #3a2525;
-      border-radius: 6px;
-      color: #8a6060;
-      padding: 8px;
-      width: 100%;
-      cursor: pointer;
-      font-size: 0.8rem;
-      letter-spacing: 0.08em;
+      width: 100%; padding: 11px 14px;
+      background: rgba(255,255,255,0.22);
+      border: 1px solid rgba(255,255,255,0.5);
+      border-radius: 11px;
+      color: rgba(255,255,255,0.9);
+      font-size: 0.88rem; outline: none;
+      backdrop-filter: blur(8px);
       transition: all 0.2s;
     }
-    .add-job-btn:hover { border-color: var(--cherry); color: var(--cotton); }
+    .modal-fields input::placeholder { color: rgba(255,255,255,0.3); }
+    .modal-fields input:focus {
+      border-color: rgba(212,160,64,0.6);
+      background: rgba(255,255,255,0.30);
+      box-shadow: 0 0 0 3px rgba(212,160,64,0.12);
+    }
+    .modal-actions { display: flex; gap: 10px; margin-top: 22px; }
 
-    @media (max-width: 700px) {
-      main { grid-template-columns: 1fr; }
+    .btn-primary {
+      flex: 1; padding: 11px;
+      background: linear-gradient(135deg, rgba(212,160,64,0.8), rgba(232,144,48,0.85));
+      border: 1px solid rgba(255,200,100,0.4);
+      border-radius: 11px; color: rgba(255,255,255,0.95);
+      font-size: 0.8rem; letter-spacing: 0.1em;
+      cursor: pointer; font-weight: 500;
+      box-shadow: 0 4px 16px rgba(212,160,64,0.25);
+      transition: all 0.2s;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, rgba(212,160,64,0.95), rgba(232,144,48,1));
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(212,160,64,0.35);
+    }
+    .btn-secondary {
+      padding: 11px 18px;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 11px; color: rgba(255,255,255,0.6);
+      font-size: 0.8rem; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.25); }
+
+    /* auth error */
+    #auth-error {
+      font-size: 0.72rem; color: rgba(255,180,180,0.9);
+      min-height: 16px; margin-top: 8px;
+      text-align: center;
+    }
+
+    /* sync dot */
+    #sync-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: rgba(255,255,255,0.25);
+      display: inline-block; transition: background 0.4s;
+    }
+    #sync-dot.synced  { background: rgba(160,230,180,0.8); }
+    #sync-dot.syncing { background: rgba(255,210,100,0.8); }
+    #sync-dot.error   { background: rgba(255,140,140,0.8); }
+
+    @media (max-width: 680px) {
+      main { grid-template-columns: 1fr; padding: 0 16px 40px; }
+      header { flex-direction: column; align-items: flex-start; padding: 22px 20px 16px; }
+      .calendar-card { position: static; }
     }
   </style>
 </head>
 <body>
 
 <header>
-  <h1>Daily Habit Tracker</h1>
-  <div id="date-display"></div>
+  <div>
+    <h1>Daily Habit Tracker</h1>
+    <div id="date-display"></div>
+  </div>
+  <div id="auth-bar">
+    <span id="sync-dot"></span>
+    <span id="auth-status">未登入</span>
+    <button id="auth-btn" onclick="openAuthModal()">登入 / 註冊</button>
+  </div>
 </header>
 
 <main>
-  <!-- Left column -->
+  <!-- Left -->
   <div>
-    <!-- Habits card -->
-    <div class="card">
-      <div class="card-title">Today's Habits</div>
+    <div class="glass habits-card">
+      <div class="section-label">Today's Habits</div>
       <div class="habit-list">
 
-        <div class="habit-row">
-          <input type="checkbox" id="h-german" data-habit="german" />
-          <label class="habit-label" for="h-german">🇩🇪 學習德文</label>
+        <div class="habit-row" id="row-german">
+          <label class="toggle-wrap">
+            <input type="checkbox" id="h-german" data-habit="german" />
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </label>
+          <span class="habit-label">🇩🇪 學習德文</span>
         </div>
 
-        <div class="habit-row">
-          <input type="checkbox" id="h-job" data-habit="job" />
-          <label class="habit-label" for="h-job">📄 投履歷</label>
+        <div class="habit-row" id="row-job">
+          <label class="toggle-wrap">
+            <input type="checkbox" id="h-job" data-habit="job" />
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </label>
+          <span class="habit-label">📄 投履歷</span>
           <a href="https://www.linkedin.com/in/katie-huang-90230b300/"
              target="_blank" class="linkedin-btn" title="LinkedIn">
-            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path d="M20.447 20.452H16.89v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a1.98 1.98 0 0 1-1.98-1.98 1.98 1.98 0 0 1 1.98-1.98 1.98 1.98 0 0 1 1.98 1.98 1.98 1.98 0 0 1-1.98 1.98zm1.706 13.019H3.63V9h3.414v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-            </svg>
+            <svg viewBox="0 0 24 24"><path d="M20.447 20.452H16.89v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a1.98 1.98 0 1 1 0-3.96 1.98 1.98 0 0 1 0 3.96zm1.706 13.019H3.63V9h3.414v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
           </a>
         </div>
 
-        <!-- Job entries (shown when job habit checked) -->
-        <div id="job-section" style="display:none; padding: 0 0 4px 36px;">
+        <div id="job-section">
           <div id="job-entries"></div>
           <button class="add-job-btn" onclick="openJobModal()">+ 新增申請紀錄</button>
         </div>
 
-        <div class="habit-row">
-          <input type="checkbox" id="h-exercise" data-habit="exercise" />
-          <label class="habit-label" for="h-exercise">💪 運動</label>
+        <div class="habit-row" id="row-exercise">
+          <label class="toggle-wrap">
+            <input type="checkbox" id="h-exercise" data-habit="exercise" />
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </label>
+          <span class="habit-label">💪 運動</span>
         </div>
 
-        <div class="habit-row">
-          <input type="checkbox" id="h-read" data-habit="read" />
-          <label class="habit-label" for="h-read">📚 閱讀</label>
+        <div class="habit-row" id="row-read">
+          <label class="toggle-wrap">
+            <input type="checkbox" id="h-read" data-habit="read" />
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </label>
+          <span class="habit-label">📚 閱讀</span>
         </div>
 
       </div>
+    </div>
 
-      <!-- Mood -->
-      <div class="mood-section">
-        <div class="card-title">今天的心情</div>
-        <div class="mood-options">
-          <button class="mood-btn" data-mood="bad" onclick="selectMood('bad', this)">
-            <span class="emoji">🐰</span>
-            <span>心情不好</span>
-          </button>
-          <button class="mood-btn" data-mood="ok" onclick="selectMood('ok', this)">
-            <span class="emoji">😐</span>
-            <span>心情平平</span>
-          </button>
-          <button class="mood-btn" data-mood="good" onclick="selectMood('good', this)">
-            <span class="emoji">😄</span>
-            <span>很開心！</span>
-          </button>
-        </div>
+    <div class="glass mood-card">
+      <div class="section-label">今天的心情</div>
+      <div class="mood-options">
+        <button class="mood-btn" data-mood="bad"  onclick="selectMood('bad',this)">
+          <span class="emoji">🐰</span><span>心情不好</span>
+        </button>
+        <button class="mood-btn" data-mood="ok"   onclick="selectMood('ok',this)">
+          <span class="emoji">😐</span><span>心情平平</span>
+        </button>
+        <button class="mood-btn" data-mood="good" onclick="selectMood('good',this)">
+          <span class="emoji">😄</span><span>很開心！</span>
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Right column: Calendar -->
+  <!-- Right: Calendar -->
   <div>
-    <div class="card">
-      <div class="card-title">Calendar</div>
+    <div class="glass calendar-card">
+      <div class="section-label">Calendar</div>
       <div class="calendar-nav">
         <button onclick="changeMonth(-1)">‹</button>
         <span class="month-label" id="month-label"></span>
         <button onclick="changeMonth(1)">›</button>
       </div>
       <div class="cal-grid" id="cal-grid"></div>
+      <div class="legend">
+        <span>少</span>
+        <div class="legend-dots">
+          <div class="legend-dot" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2)"></div>
+          <div class="legend-dot" style="background:rgba(212,160,64,0.12)"></div>
+          <div class="legend-dot" style="background:rgba(212,160,64,0.28)"></div>
+          <div class="legend-dot" style="background:rgba(212,160,64,0.46)"></div>
+          <div class="legend-dot" style="background:rgba(212,160,64,0.65)"></div>
+          <div class="legend-dot" style="background:rgba(232,144,48,0.88)"></div>
+        </div>
+        <span>多</span>
+      </div>
     </div>
   </div>
 </main>
@@ -425,18 +610,9 @@
   <div class="modal">
     <h2>申請紀錄</h2>
     <div class="modal-fields">
-      <div>
-        <label>公司名稱</label>
-        <input type="text" id="m-company" placeholder="e.g. Google" />
-      </div>
-      <div>
-        <label>職位</label>
-        <input type="text" id="m-position" placeholder="e.g. Product Manager" />
-      </div>
-      <div>
-        <label>職缺連結</label>
-        <input type="url" id="m-link" placeholder="https://..." />
-      </div>
+      <div><label>公司名稱</label><input type="text" id="m-company" placeholder="e.g. Google" /></div>
+      <div><label>職位</label><input type="text" id="m-position" placeholder="e.g. Product Manager" /></div>
+      <div><label>職缺連結</label><input type="url" id="m-link" placeholder="https://..." /></div>
     </div>
     <div class="modal-actions">
       <button class="btn-secondary" onclick="closeJobModal()">取消</button>
@@ -445,186 +621,257 @@
   </div>
 </div>
 
+<!-- Auth Modal -->
+<div class="modal-overlay" id="auth-modal">
+  <div class="modal" style="max-width:340px">
+    <h2 id="auth-modal-title">登入帳號</h2>
+    <div class="modal-fields">
+      <div><label>Email</label><input type="email" id="a-email" placeholder="you@example.com" /></div>
+      <div><label>密碼</label><input type="password" id="a-password" placeholder="••••••••" /></div>
+    </div>
+    <div id="auth-error"></div>
+    <div class="modal-actions" style="margin-top:16px">
+      <button class="btn-secondary" onclick="closeAuthModal()">取消</button>
+      <button class="btn-primary" id="auth-submit-btn" onclick="handleAuth()">登入</button>
+    </div>
+    <div style="text-align:center;margin-top:14px;font-size:0.72rem;color:rgba(255,255,255,0.4)">
+      <span id="auth-toggle-text">還沒有帳號？</span>
+      <a href="#" style="color:rgba(212,160,64,0.85);text-decoration:none" onclick="toggleAuthMode(event)">
+        <span id="auth-toggle-link">註冊</span>
+      </a>
+    </div>
+  </div>
+</div>
+
 <script>
-  // ── State ──
-  const TODAY = new Date();
-  const todayKey = dateKey(TODAY);
-  let viewYear  = TODAY.getFullYear();
-  let viewMonth = TODAY.getMonth();
+// ── Supabase ──────────────────────────────────────────────
+const SUPABASE_URL  = 'YOUR_SUPABASE_URL';
+const SUPABASE_ANON = 'YOUR_SUPABASE_ANON_KEY';
+const sb = (SUPABASE_URL !== 'YOUR_SUPABASE_URL')
+  ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON)
+  : null;
 
-  function dateKey(d) {
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  }
-
-  function loadData() {
-    return JSON.parse(localStorage.getItem('habitData') || '{}');
-  }
-  function saveData(data) {
-    localStorage.setItem('habitData', JSON.stringify(data));
-  }
-  function todayData() {
-    const data = loadData();
-    if (!data[todayKey]) data[todayKey] = { habits: {}, mood: null, jobs: [] };
-    return { data, today: data[todayKey] };
-  }
-
-  // ── Date display ──
-  const DAYS_ZH = ['日','一','二','三','四','五','六'];
-  function updateDateDisplay() {
-    const d = TODAY;
-    document.getElementById('date-display').textContent =
-      `${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日　星期${DAYS_ZH[d.getDay()]}`;
-  }
-
-  // ── Habits ──
-  function initHabits() {
-    const { today } = todayData();
-    document.querySelectorAll('.habit-row input[type="checkbox"]').forEach(cb => {
-      const h = cb.dataset.habit;
-      cb.checked = !!today.habits[h];
-      cb.addEventListener('change', () => onHabitChange(cb));
-    });
-    toggleJobSection(!!today.habits['job']);
-    renderJobEntries();
-  }
-
-  function onHabitChange(cb) {
-    const { data, today } = todayData();
-    today.habits[cb.dataset.habit] = cb.checked;
-    data[todayKey] = today;
-    saveData(data);
-
-    if (cb.dataset.habit === 'job') {
-      toggleJobSection(cb.checked);
-      if (cb.checked && today.jobs.length === 0) openJobModal();
-    }
-    renderCalendar();
-  }
-
-  function toggleJobSection(show) {
-    document.getElementById('job-section').style.display = show ? 'block' : 'none';
-  }
-
-  // ── Mood ──
-  function initMood() {
-    const { today } = todayData();
-    if (today.mood) {
-      document.querySelector(`.mood-btn[data-mood="${today.mood}"]`)?.classList.add('selected');
-    }
-  }
-
-  function selectMood(mood, btn) {
-    document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    const { data, today } = todayData();
-    today.mood = mood;
-    data[todayKey] = today;
-    saveData(data);
-  }
-
-  // ── Job Modal ──
-  function openJobModal() {
-    document.getElementById('m-company').value = '';
-    document.getElementById('m-position').value = '';
-    document.getElementById('m-link').value = '';
-    document.getElementById('job-modal').classList.add('open');
-  }
-  function closeJobModal() {
-    document.getElementById('job-modal').classList.remove('open');
-  }
-  function saveJob() {
-    const company  = document.getElementById('m-company').value.trim();
-    const position = document.getElementById('m-position').value.trim();
-    const link     = document.getElementById('m-link').value.trim();
-    if (!company && !position) { closeJobModal(); return; }
-
-    const { data, today } = todayData();
-    today.jobs.push({ company, position, link });
-    data[todayKey] = today;
-    saveData(data);
-    closeJobModal();
-    renderJobEntries();
-  }
-
-  function renderJobEntries() {
-    const { today } = todayData();
-    const container = document.getElementById('job-entries');
-    container.innerHTML = '';
-    (today.jobs || []).forEach(j => {
-      const div = document.createElement('div');
-      div.className = 'job-entry';
-      div.innerHTML = `<strong>${j.company || '—'}</strong> · ${j.position || '—'}` +
-        (j.link ? ` · <a href="${j.link}" target="_blank">連結 ↗</a>` : '');
-      container.appendChild(div);
-    });
-  }
-
-  // ── Calendar ──
-  const MONTHS = ['January','February','March','April','May','June',
+// ── Helpers ───────────────────────────────────────────────
+const TODAY    = new Date();
+const todayKey = fmtDate(TODAY);
+let viewYear   = TODAY.getFullYear();
+let viewMonth  = TODAY.getMonth();
+const DAYS_ZH  = ['日','一','二','三','四','五','六'];
+const MONTHS   = ['January','February','March','April','May','June',
                   'July','August','September','October','November','December'];
-  const DOW = ['Su','Mo','Tu','We','Th','Fr','Sa'];
 
-  function changeMonth(dir) {
-    viewMonth += dir;
-    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
-    if (viewMonth < 0)  { viewMonth = 11; viewYear--; }
-    renderCalendar();
+function fmtDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function loadLocal()      { return JSON.parse(localStorage.getItem('habitData') || '{}'); }
+function saveLocal(data)  { localStorage.setItem('habitData', JSON.stringify(data)); }
+function ensureDay(data, key) {
+  if (!data[key]) data[key] = { habits:{}, mood:null, jobs:[] };
+  return data[key];
+}
+function setSyncDot(s) { document.getElementById('sync-dot').className = s; }
+
+// ── Cloud sync ────────────────────────────────────────────
+let currentUser = null;
+
+async function syncToCloud(key, dayData) {
+  if (!sb || !currentUser) return;
+  setSyncDot('syncing');
+  const { error } = await sb.from('habit_logs').upsert({
+    user_id: currentUser.id, date: key,
+    habits: dayData.habits, mood: dayData.mood, jobs: dayData.jobs,
+  }, { onConflict: 'user_id,date' });
+  setSyncDot(error ? 'error' : 'synced');
+}
+
+async function loadFromCloud() {
+  if (!sb || !currentUser) return;
+  setSyncDot('syncing');
+  const { data, error } = await sb.from('habit_logs').select('*').eq('user_id', currentUser.id);
+  if (error) { setSyncDot('error'); return; }
+  const local = loadLocal();
+  data.forEach(r => { local[r.date] = { habits: r.habits||{}, mood: r.mood, jobs: r.jobs||[] }; });
+  saveLocal(local);
+  setSyncDot('synced');
+  initPage();
+}
+
+// ── Auth ──────────────────────────────────────────────────
+let authMode = 'login';
+
+function openAuthModal()  { document.getElementById('auth-modal').classList.add('open'); document.getElementById('auth-error').textContent=''; }
+function closeAuthModal() { document.getElementById('auth-modal').classList.remove('open'); }
+
+function toggleAuthMode(e) {
+  e.preventDefault();
+  authMode = authMode==='login' ? 'signup' : 'login';
+  document.getElementById('auth-modal-title').textContent  = authMode==='login' ? '登入帳號' : '建立帳號';
+  document.getElementById('auth-submit-btn').textContent   = authMode==='login' ? '登入'    : '註冊';
+  document.getElementById('auth-toggle-text').textContent  = authMode==='login' ? '還沒有帳號？' : '已有帳號？';
+  document.getElementById('auth-toggle-link').textContent  = authMode==='login' ? '註冊'    : '登入';
+  document.getElementById('auth-error').textContent = '';
+}
+
+async function handleAuth() {
+  if (!sb) { alert('請先填入 Supabase URL 和 Key'); return; }
+  const email    = document.getElementById('a-email').value.trim();
+  const password = document.getElementById('a-password').value;
+  const errEl    = document.getElementById('auth-error');
+  errEl.textContent = '';
+  const { data, error } = await (authMode==='login'
+    ? sb.auth.signInWithPassword({ email, password })
+    : sb.auth.signUp({ email, password }));
+  if (error) { errEl.textContent = error.message; return; }
+  currentUser = data.user;
+  updateAuthUI();
+  closeAuthModal();
+  await loadFromCloud();
+}
+
+async function signOut() {
+  if (sb) await sb.auth.signOut();
+  currentUser = null;
+  updateAuthUI();
+}
+
+function updateAuthUI() {
+  const status = document.getElementById('auth-status');
+  const btn    = document.getElementById('auth-btn');
+  if (currentUser) {
+    status.textContent = currentUser.email;
+    btn.textContent = '登出'; btn.onclick = signOut;
+    setSyncDot('synced');
+  } else {
+    status.textContent = '未登入';
+    btn.textContent = '登入 / 註冊'; btn.onclick = openAuthModal;
+    setSyncDot('');
   }
+}
 
-  function habitCount(dayData) {
-    if (!dayData) return 0;
-    return Object.values(dayData.habits || {}).filter(Boolean).length;
-  }
+// ── Init ──────────────────────────────────────────────────
+function initPage() {
+  updateDateDisplay(); initHabits(); initMood(); renderCalendar();
+}
 
-  function renderCalendar() {
-    document.getElementById('month-label').textContent =
-      `${MONTHS[viewMonth]} ${viewYear}`;
+function updateDateDisplay() {
+  document.getElementById('date-display').textContent =
+    `${TODAY.getFullYear()} 年 ${TODAY.getMonth()+1} 月 ${TODAY.getDate()} 日　星期${DAYS_ZH[TODAY.getDay()]}`;
+}
 
-    const grid = document.getElementById('cal-grid');
-    grid.innerHTML = '';
-
-    // Day-of-week headers
-    DOW.forEach(d => {
-      const el = document.createElement('div');
-      el.className = 'cal-dow';
-      el.textContent = d;
-      grid.appendChild(el);
-    });
-
-    const firstDay = new Date(viewYear, viewMonth, 1).getDay();
-    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const data = loadData();
-
-    // Empty cells
-    for (let i = 0; i < firstDay; i++) {
-      const el = document.createElement('div');
-      el.className = 'cal-day empty';
-      grid.appendChild(el);
-    }
-
-    for (let d = 1; d <= daysInMonth; d++) {
-      const key = `${viewYear}-${String(viewMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-      const count = habitCount(data[key]);
-      const el = document.createElement('div');
-      el.className = 'cal-day';
-      if (count > 0) el.dataset.intensity = Math.min(count, 5);
-      if (key === todayKey) el.classList.add('today');
-      el.textContent = d;
-      el.title = key + (count ? ` · ${count} habits` : '');
-      grid.appendChild(el);
-    }
-  }
-
-  // ── Close modal on overlay click ──
-  document.getElementById('job-modal').addEventListener('click', function(e) {
-    if (e.target === this) closeJobModal();
+// ── Habits ────────────────────────────────────────────────
+function initHabits() {
+  const data = loadLocal();
+  const day  = ensureDay(data, todayKey);
+  document.querySelectorAll('.habit-list input[type="checkbox"]').forEach(cb => {
+    cb.checked = !!day.habits[cb.dataset.habit];
+    updateRowStyle(cb);
+    cb.addEventListener('change', () => onHabitChange(cb));
   });
+  toggleJobSection(!!day.habits['job']);
+  renderJobEntries();
+}
 
-  // ── Init ──
-  updateDateDisplay();
-  initHabits();
-  initMood();
+function updateRowStyle(cb) {
+  cb.closest('.habit-row')?.classList.toggle('done', cb.checked);
+}
+
+function onHabitChange(cb) {
+  const data = loadLocal(); const day = ensureDay(data, todayKey);
+  day.habits[cb.dataset.habit] = cb.checked;
+  saveLocal(data); updateRowStyle(cb);
+  if (cb.dataset.habit==='job') {
+    toggleJobSection(cb.checked);
+    if (cb.checked && day.jobs.length===0) openJobModal();
+  }
+  renderCalendar(); syncToCloud(todayKey, day);
+}
+
+// ── Mood ──────────────────────────────────────────────────
+function initMood() {
+  const { mood } = ensureDay(loadLocal(), todayKey);
+  if (mood) document.querySelector(`.mood-btn[data-mood="${mood}"]`)?.classList.add('selected');
+}
+
+function selectMood(mood, btn) {
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  const data = loadLocal(); const day = ensureDay(data, todayKey);
+  day.mood = mood; saveLocal(data); syncToCloud(todayKey, day);
+}
+
+// ── Jobs ──────────────────────────────────────────────────
+function toggleJobSection(show) { document.getElementById('job-section').style.display = show ? 'block' : 'none'; }
+function openJobModal()  { ['m-company','m-position','m-link'].forEach(id=>document.getElementById(id).value=''); document.getElementById('job-modal').classList.add('open'); }
+function closeJobModal() { document.getElementById('job-modal').classList.remove('open'); }
+
+function saveJob() {
+  const company  = document.getElementById('m-company').value.trim();
+  const position = document.getElementById('m-position').value.trim();
+  const link     = document.getElementById('m-link').value.trim();
+  if (!company && !position) { closeJobModal(); return; }
+  const data = loadLocal(); const day = ensureDay(data, todayKey);
+  day.jobs.push({ company, position, link }); saveLocal(data);
+  closeJobModal(); renderJobEntries(); syncToCloud(todayKey, day);
+}
+
+function renderJobEntries() {
+  const { jobs } = ensureDay(loadLocal(), todayKey);
+  const c = document.getElementById('job-entries');
+  c.innerHTML = '';
+  (jobs||[]).forEach(j => {
+    const d = document.createElement('div'); d.className='job-entry';
+    d.innerHTML = `<strong>${j.company||'—'}</strong> · ${j.position||'—'}` +
+      (j.link ? ` · <a href="${j.link}" target="_blank">連結 ↗</a>` : '');
+    c.appendChild(d);
+  });
+}
+
+// ── Calendar ──────────────────────────────────────────────
+function changeMonth(dir) {
+  viewMonth += dir;
+  if (viewMonth>11) { viewMonth=0; viewYear++; }
+  if (viewMonth<0)  { viewMonth=11; viewYear--; }
   renderCalendar();
+}
+
+function renderCalendar() {
+  document.getElementById('month-label').textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+  ['Su','Mo','Tu','We','Th','Fr','Sa'].forEach(d => {
+    const el=document.createElement('div'); el.className='cal-dow'; el.textContent=d; grid.appendChild(el);
+  });
+  const firstDay    = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+  const data = loadLocal();
+  for (let i=0; i<firstDay; i++) { const el=document.createElement('div'); el.className='cal-day empty'; grid.appendChild(el); }
+  for (let d=1; d<=daysInMonth; d++) {
+    const key   = `${viewYear}-${String(viewMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const count = Object.values(data[key]?.habits||{}).filter(Boolean).length;
+    const el    = document.createElement('div'); el.className='cal-day';
+    if (count>0) el.dataset.intensity = Math.min(count,5);
+    if (key===todayKey) el.classList.add('today');
+    el.textContent = d;
+    el.title = count ? `${count} habits` : '';
+    grid.appendChild(el);
+  }
+}
+
+// ── Modal close on overlay click ──────────────────────────
+['job-modal','auth-modal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target===this) this.classList.remove('open');
+  });
+});
+
+// ── Bootstrap ─────────────────────────────────────────────
+(async () => {
+  if (sb) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { currentUser=session.user; updateAuthUI(); await loadFromCloud(); return; }
+  }
+  initPage(); updateAuthUI();
+})();
 </script>
 </body>
 </html>
